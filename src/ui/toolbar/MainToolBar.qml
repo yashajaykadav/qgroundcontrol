@@ -6,11 +6,11 @@
  * COPYING.md in the root of the source code directory.
  *
  ****************************************************************************/
-
 import QtQuick          2.12
 import QtQuick.Controls 2.4
 import QtQuick.Layouts  1.11
 import QtQuick.Dialogs  1.3
+import QtGraphicalEffects 1.0
 
 import QGroundControl                       1.0
 import QGroundControl.Controls              1.0
@@ -21,7 +21,14 @@ import QGroundControl.Controllers           1.0
 
 Rectangle {
     id:     _root
-    color:  qgcPal.toolbarBackground
+    color:  qgcPal.globalTheme === QGCPalette.Light ? Qt.rgba(0.9, 0.96, 0.9, 1) : Qt.rgba(0.2, 0.4, 0.2, 1) // Light green or dark green
+    layer.enabled: true
+    layer.effect: DropShadow {
+        transparentBorder: true
+        color: qgcPal.globalTheme === QGCPalette.Light ? Qt.rgba(0, 0, 0, 0.3) : Qt.rgba(1, 1, 1, 0.3)
+        radius: 8
+        samples: 17
+    }
 
     property int currentToolbar: flyViewToolbar
 
@@ -31,7 +38,7 @@ Rectangle {
 
     property var    _activeVehicle:     QGroundControl.multiVehicleManager.activeVehicle
     property bool   _communicationLost: _activeVehicle ? _activeVehicle.vehicleLinkManager.communicationLost : false
-    property color  _mainStatusBGColor: qgcPal.brandingPurple
+    property color  _mainStatusBGColor: qgcPal.globalTheme === QGCPalette.Light ? Qt.rgba(0.4, 0.7, 0.4, 1) : Qt.rgba(0.1, 0.3, 0.1, 1) // Green shades
 
     QGCPalette { id: qgcPal }
 
@@ -41,7 +48,7 @@ Rectangle {
         anchors.right:  parent.right
         anchors.bottom: parent.bottom
         height:         1
-        color:          "black"
+        color:          qgcPal.globalTheme === QGCPalette.Light ? Qt.rgba(0, 0.2, 0, 0.5) : Qt.rgba(0.8, 1, 0.8, 0.5) // Greenish divider
         visible:        qgcPal.globalTheme === QGCPalette.Light
     }
 
@@ -51,9 +58,9 @@ Rectangle {
 
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0;                                     color: _mainStatusBGColor }
+            GradientStop { position: 0; color: _mainStatusBGColor }
             GradientStop { position: currentButton.x + currentButton.width; color: _mainStatusBGColor }
-            GradientStop { position: 1;                                     color: _root.color }
+            GradientStop { position: 1; color: _root.color }
         }
     }
 
@@ -62,7 +69,7 @@ Rectangle {
         anchors.bottomMargin:   1
         anchors.top:            parent.top
         anchors.bottom:         parent.bottom
-        spacing:                ScreenTools.defaultFontPixelWidth / 2
+        spacing:                ScreenTools.defaultFontPixelWidth // Increased spacing
 
         QGCToolBarButton {
             id:                     currentButton
@@ -70,6 +77,12 @@ Rectangle {
             icon.source:            "/res/QGCLogoFull"
             logo:                   true
             onClicked:              mainWindow.showToolSelectDialog()
+
+            // Scale animation on click
+            scale:                  pressed ? 0.95 : 1.0
+            Behavior on scale {
+                NumberAnimation { duration: 100 }
+            }
         }
 
         MainStatusIndicator {
@@ -82,12 +95,24 @@ Rectangle {
             text:               qsTr("Disconnect")
             onClicked:          _activeVehicle.closeVehicle()
             visible:            _activeVehicle && _communicationLost && currentToolbar === flyViewToolbar
+
+            // Custom styling
+            background: Rectangle {
+                color: disconnectButton.hovered ? Qt.rgba(0.7, 0.2, 0.2, 1) : qgcPal.button // Red on hover
+                radius: 8 // Rounded corners
+            }
+            contentItem: Text {
+                color: disconnectButton.hovered ? "white" : qgcPal.buttonText
+                text: disconnectButton.text
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
         }
     }
 
     QGCFlickable {
         id:                     toolsFlickable
-        anchors.leftMargin:     ScreenTools.defaultFontPixelWidth * ScreenTools.largeFontPointRatio * 1.5
+        anchors.leftMargin:     ScreenTools.defaultFontPixelWidth * 2 // Larger margin
         anchors.left:           viewButtonRow.right
         anchors.bottomMargin:   1
         anchors.top:            parent.top
@@ -118,6 +143,25 @@ Rectangle {
         fillMode:               Image.PreserveAspectFit
         source:                 _outdoorPalette ? _brandImageOutdoor : _brandImageIndoor
         mipmap:                 true
+        width:                  ScreenTools.defaultFontPixelHeight * 3 // Larger logo
+        height:                 ScreenTools.defaultFontPixelHeight * 3
+
+        // Add shadow and border
+        Rectangle {
+            anchors.fill: parent
+            color: "transparent"
+            border.color: qgcPal.globalTheme === QGCPalette.Light ? Qt.rgba(0, 0.2, 0, 0.5) : Qt.rgba(0.8, 1, 0.8, 0.5) // Greenish border
+            border.width: 1
+            radius: 4
+            z: -1 // Behind the image
+            layer.enabled: true
+            layer.effect: DropShadow {
+                transparentBorder: true
+                color: qgcPal.globalTheme === QGCPalette.Light ? Qt.rgba(0, 0, 0, 0.3) : Qt.rgba(1, 1, 1, 0.3)
+                radius: 8
+                samples: 17
+            }
+        }
 
         property bool   _outdoorPalette:        qgcPal.globalTheme === QGCPalette.Light
         property bool   _corePluginBranding:    QGroundControl.corePlugin.brandImageIndoor.length != 0
@@ -146,10 +190,10 @@ Rectangle {
 
         function brandImageOutdoor() {
             if (_userBrandingOutdoor) {
-                return _userBrandingOutdoor
+                return _userBrandImageOutdoor
             } else {
                 if (_userBrandingIndoor) {
-                    return _userBrandingIndoor
+                    return _userBrandImageIndoor
                 } else {
                     if (_corePluginBranding) {
                         return QGroundControl.corePlugin.brandImageOutdoor
@@ -164,10 +208,15 @@ Rectangle {
     // Small parameter download progress bar
     Rectangle {
         anchors.bottom: parent.bottom
-        height:         _root.height * 0.05
+        height:         _root.height * 0.1 // Increased height
         width:          _activeVehicle ? _activeVehicle.loadProgress * parent.width : 0
-        color:          qgcPal.colorGreen
+        color:          qgcPal.globalTheme === QGCPalette.Light ? Qt.rgba(0.3, 0.7, 0.3, 1) : Qt.rgba(0.1, 0.5, 0.1, 1) // Green progress bar
         visible:        !largeProgressBar.visible
+
+        // Smooth width animation
+        Behavior on width {
+            NumberAnimation { duration: 200 }
+        }
     }
 
     // Large parameter download progress bar
@@ -193,13 +242,15 @@ Rectangle {
             anchors.top:    parent.top
             anchors.bottom: parent.bottom
             width:          _activeVehicle ? _activeVehicle.loadProgress * parent.width : 0
-            color:          qgcPal.colorGreen
+            color:          qgcPal.globalTheme === QGCPalette.Light ? Qt.rgba(0.3, 0.7, 0.3, 1) : Qt.rgba(0.1, 0.5, 0.1, 1) // Green progress bar
         }
 
         QGCLabel {
             anchors.centerIn:   parent
             text:               qsTr("Downloading")
-            font.pointSize:     ScreenTools.largeFontPointSize
+            font.pointSize:     ScreenTools.isMobile ? ScreenTools.mediumFontPointSize : ScreenTools.largeFontPointSize * 1.2 // Responsive font
+            font.bold:          true // Bold text
+            color:              Qt.rgba(0, 0.5, 0, 1) // Dark green text
         }
 
         QGCLabel {
@@ -207,6 +258,7 @@ Rectangle {
             anchors.right:      parent.right
             anchors.bottom:     parent.bottom
             text:               qsTr("Click anywhere to hide")
+            color:              Qt.rgba(0, 0.5, 0, 1) // Dark green text
 
             property real _margin: ScreenTools.defaultFontPixelWidth / 2
         }
